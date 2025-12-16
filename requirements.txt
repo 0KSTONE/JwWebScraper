@@ -1,0 +1,11 @@
+requests
+beautifulsoup4
+langchain
+pdfplumber
+pdf2image
+pillow
+pytesseract
+tiktoken
+openai
+pinecone-client
+

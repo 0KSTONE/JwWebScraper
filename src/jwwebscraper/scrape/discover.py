@@ -21,7 +21,9 @@ from urllib.parse import parse_qs, urlencode, urljoin, urlparse, quote_plus
 
 import requests
 
-from catalog_utils import CATALOG_PATH, load_catalog_map, upsert_rows
+from jwwebscraper.catalog.utils import CATALOG_PATH, load_catalog_map, upsert_rows
+from jwwebscraper.config import make_session
+from jwwebscraper.publications import resolve_publication
 
 BASE_URL = "https://jws-library.one/"
 
@@ -119,12 +121,27 @@ def rate_limit() -> None:
     time.sleep(random.uniform(*REQUEST_DELAY_RANGE))
 
 
+def extract_month(issue_code: str) -> Optional[int]:
+    """
+    Attempt to parse a month from common YYYYMMDD patterns in issue codes.
+    """
+    match = re.search(r"(\d{4})(\d{2})(\d{2})", issue_code)
+    if match:
+        _, month, _ = match.groups()
+        try:
+            return int(month)
+        except ValueError:
+            return None
+    return None
+
+
 def crawl_publication_year(
     session: requests.Session,
     existing_doc_ids: Set[str],
     publication: str,
     config: Dict,
     year: int,
+    months: Optional[Set[int]] = None,
 ) -> Iterable[Dict]:
     list_url = build_list_url(publication, config, year)
     list_html = fetch(session, list_url)
@@ -144,6 +161,11 @@ def crawl_publication_year(
 
         file_page_html = fetch(session, file_page_url)
         if file_page_html is None:
+            continue
+
+        month = extract_month(issue_code)
+        if months and month and month not in months:
+            logging.info("Skipping %s: month %s not in filter", doc_id, month)
             continue
 
         pdf_url = extract_pdf_link(file_page_html)
@@ -169,19 +191,32 @@ def crawl_publication_year(
     return new_entries
 
 
-def crawl_catalog() -> List[Dict]:
-    session = requests.Session()
-    session.headers.update({"User-Agent": "JwWebScraper/0.1"})
+def crawl_catalog(
+    publications: Optional[Iterable[str]] = None,
+    years: Optional[Iterable[int]] = None,
+    months: Optional[Iterable[int]] = None,
+    session: Optional[requests.Session] = None,
+) -> List[Dict]:
+    session = session or make_session()
 
     catalog_map = load_catalog_map(CATALOG_PATH)
     new_entries: List[Dict] = []
     existing_doc_ids = set(catalog_map.keys())
 
+    pub_filter = {resolve_publication(p) for p in publications} if publications else None
+    year_filter = set(years) if years else None
+    month_filter = {int(m) for m in months} if months else None
+
     for publication, config in PUBLICATIONS.items():
-        years = config.get("years", [])
-        for year in years:
+        if pub_filter and publication not in pub_filter:
+            continue
+        for year in config.get("years", []):
+            if year_filter and year not in year_filter:
+                continue
             new_entries.extend(
-                crawl_publication_year(session, existing_doc_ids, publication, config, year)
+                crawl_publication_year(
+                    session, existing_doc_ids, publication, config, year, months=month_filter
+                )
             )
             rate_limit()
 

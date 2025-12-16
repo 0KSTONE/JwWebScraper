@@ -11,7 +11,7 @@ import os
 from pathlib import Path
 from typing import Iterable, List
 
-from catalog_utils import CATALOG_PATH, select_by_status, update_status
+from jwwebscraper.catalog.utils import CATALOG_PATH, select_by_status, update_status
 
 try:
     from pinecone import Pinecone

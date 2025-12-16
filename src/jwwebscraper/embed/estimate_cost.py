@@ -10,7 +10,7 @@ import logging
 from pathlib import Path
 from typing import Dict, List
 
-from catalog_utils import CATALOG_PATH, select_by_status
+from jwwebscraper.catalog.utils import CATALOG_PATH, select_by_status
 
 CHUNK_DIR = Path("data/chunks")
 

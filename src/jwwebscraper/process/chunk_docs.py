@@ -12,8 +12,8 @@ import logging
 from pathlib import Path
 from typing import Iterable
 
-from catalog_utils import CATALOG_PATH, select_by_status, update_status
-from chunker import chunk_text
+from jwwebscraper.catalog.utils import CATALOG_PATH, select_by_status, update_status
+from jwwebscraper.process.chunker import chunk_text
 
 TEXT_DIR = Path("data/text")
 CHUNK_DIR = Path("data/chunks")
